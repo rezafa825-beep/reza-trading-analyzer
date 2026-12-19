@@ -1,0 +1,37 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MT5 Backtest v0.6</title>
+<style>body{font:16px system-ui;background:#101722;color:#e7edf5;max-width:900px;margin:auto;padding:16px}section{background:#1a2534;padding:16px;border-radius:12px;margin:12px 0}input,button{font:inherit;padding:10px;border-radius:8px;box-sizing:border-box;max-width:100%}input{background:#101722;color:white;border:1px solid #526176}button{background:#4adeaa;border:0;margin:8px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#b8c6d8}label{display:block;margin:10px 0}h1,h2{margin:8px 0}</style>
+<h1>MT5 Backtest</h1><p>V0.6 · XAUUSD · eksperimen lokal</p>
+<section><h2>1. Data historis</h2><p>Impor CSV/TSV OHLC dari MT5 (satu timeframe per file). Gunakan data berurutan atau tidak berurutan; tanggal dan waktu harus tersedia.</p><input type="file" id="file" accept=".csv,.tsv,.txt"><pre id="info">Belum ada data.</pre></section>
+<section><h2>2. Aturan eksperimen</h2><p>Persilangan SMA cepat dan lambat. Sinyal pada penutupan candle, eksekusi pada open candle berikutnya. Posisi dibalik saat persilangan berlawanan.</p>
+<label>SMA cepat <input id="fast" type="number" min="1" value="10"></label><label>SMA lambat <input id="slow" type="number" min="2" value="30"></label>
+<label>Biaya pulang-pergi (jarak harga, bukan USD akun) <input id="cost" type="number" min="0" step="any" value="0.30"></label>
+<button id="run" disabled>Jalankan backtest</button></section>
+<section><h2>3. Hasil</h2><pre id="out">Belum diuji.</pre><button id="export" disabled>Ekspor hasil JSON</button></section>
+<small>Simulasi edukasi, bukan sinyal. Biaya tetap adalah asumsi; tidak memodelkan spread berubah, slippage, swap, margin, SL/TP atau ukuran lot. Hasil dalam unit harga, bukan profit akun. Posisi terakhir ditutup pada close terakhir. Tidak terhubung ke MT5 atau broker.</small>
+<script>
+const $=id=>document.getElementById(id);let bars=[],result=null;
+function parse(text){
+text=text.replace(/^\uFEFF/,'').trim();const lines=text.split(/\r?\n/).filter(x=>x.trim());if(lines.length<3)throw Error('Data terlalu sedikit.');
+const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';
+const split=s=>s.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+const headers=split(lines[0]).map(x=>x.toUpperCase().replace(/[<>]/g,''));
+const ix=k=>headers.indexOf(k);for(const k of ['DATE','OPEN','HIGH','LOW','CLOSE'])if(ix(k)<0)throw Error('Kolom hilang: '+k);
+const seen=new Set();let data=[];
+for(let i=1;i<lines.length;i++){const a=split(lines[i]);const date=a[ix('DATE')],time=ix('TIME')>=0?a[ix('TIME')]:'00:00:00';const m=/^(\d{4})[.\/-](\d{2})[.\/-](\d{2})$/.exec(date||'');if(!m||!/^\d{2}:\d{2}(:\d{2})?$/.test(time||''))throw Error('Tanggal/waktu tidak valid pada baris '+(i+1));
+const stamp=m[1]+'-'+m[2]+'-'+m[3]+'T'+time+(time.length===5?':00':'');if(!Number.isFinite(Date.parse(stamp)))throw Error('Tanggal tidak valid');if(seen.has(stamp))throw Error('Waktu duplikat: '+stamp);seen.add(stamp);
+const vals=['OPEN','HIGH','LOW','CLOSE'].map(k=>{const v=a[ix(k)];return v&&v.trim()?Number(v):NaN});const [o,h,l,c]=vals;if(!vals.every(Number.isFinite)||h<Math.max(o,c)||l>Math.min(o,c)||h<l)throw Error('OHLC tidak valid pada baris '+(i+1));data.push({stamp,o,h,l,c});}
+return data.sort((a,b)=>a.stamp.localeCompare(b.stamp));}
+$('file').onchange=async()=>{bars=[];result=null;$('run').disabled=true;$('export').disabled=true;$('out').textContent='Belum diuji.';const f=$('file').files[0];if(!f)return;try{if(f.size>20000000)throw Error('Maksimal 20 MB');bars=parse(await f.text());$('info').textContent=f.name+'\n'+bars.length+' candle\n'+bars[0].stamp+' — '+bars.at(-1).stamp;$('run').disabled=false;}catch(e){$('info').textContent=e.message;}};
+function sma(n){let sum=0;return bars.map((b,i)=>{sum+=b.c;if(i>=n)sum-=bars[i-n].c;return i>=n-1?sum/n:null;});}
+$('run').onclick=()=>{result=null;$('export').disabled=true;const f=Number($('fast').value),s=Number($('slow').value),cost=Number($('cost').value);
+if(!Number.isInteger(f)||!Number.isInteger(s)||f<1||s<=f||!Number.isFinite(cost)||cost<0||!$('cost').value){$('out').textContent='Parameter tidak valid.';return;}
+if(bars.length<s+2){$('out').textContent='Candle tidak cukup untuk SMA lambat.';return;}
+const a=sma(f),b=sma(s),trades=[];let pos=null;
+function close(price,stamp){const gross=(price-pos.price)*(pos.side==='BUY'?1:-1);trades.push({...pos,exit:price,exitTime:stamp,net:gross-cost});pos=null;}
+for(let i=s;i<bars.length-1;i++){if(a[i-1]===null||b[i-1]===null)continue;let side=null;if(a[i-1]<=b[i-1]&&a[i]>b[i])side='BUY';if(a[i-1]>=b[i-1]&&a[i]<b[i])side='SELL';if(!side||pos&&pos.side===side)continue;const next=bars[i+1];if(pos)close(next.o,next.stamp);pos={side,price:next.o,entryTime:next.stamp};}
+if(pos)close(bars.at(-1).c,bars.at(-1).stamp+' (close)');
+let total=0,peak=0,dd=0,gain=0,loss=0,wins=0;for(const t of trades){total+=t.net;peak=Math.max(peak,total);dd=Math.max(dd,peak-total);if(t.net>0){wins++;gain+=t.net;}else if(t.net<0)loss-=t.net;}
+result={version:'0.6',strategy:'SMA crossover',fast:f,slow:s,costPriceUnits:cost,candles:bars.length,first:bars[0].stamp,last:bars.at(-1).stamp,summary:{trades:trades.length,wins,winRate:trades.length?100*wins/trades.length:null,netPriceUnits:total,maxClosedDrawdown:dd,profitFactor:loss?gain/loss:null},trades};
+$('out').textContent=JSON.stringify(result.summary,null,2)+'\n\nDetail: ekspor JSON';$('export').disabled=false;};
+$('export').onclick=()=>{if(!result)return;const u=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='mt5-backtest-v06.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+</script></html>
