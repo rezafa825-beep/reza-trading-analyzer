@@ -1,0 +1,4 @@
+# Android browser prototype
+Open android-v04.html using a static web host (or download the raw file and open in a browser that permits local HTML and external scripts). GitHub's source preview does not execute HTML. For GitHub Pages, check Settings > Pages availability and visibility first; do not publish private screenshots or secrets. A private repository does not necessarily mean a private Pages site.
+
+The page loads Tesseract.js from jsDelivr and OCR language data over the internet. Images are processed in the browser, not uploaded by this page; external script providers are still trusted code. No API key required. First load can be slow and mobile memory is limited. Process one timeframe at a time. Verify OCR against the screenshot; number candidates include scale labels, not necessarily current price. No automatic market analysis or broker connection. Refresh loses results; export JSON before leaving. Not yet tested on a real Android device.
