@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trading Analyzer Android</title>
+<style>body{background:#101722;color:#e7edf5;font:16px system-ui;max-width:900px;margin:auto;padding:16px}section,article{background:#1a2534;border-radius:12px;padding:14px;margin:12px 0}input,button,textarea{font:inherit;box-sizing:border-box;max-width:100%;padding:10px;border-radius:8px}input,textarea{background:#101722;color:white;border:1px solid #526176;width:100%}button{background:#4adeaa;border:0;margin:8px 0;cursor:pointer}button:disabled{opacity:.5}img{max-width:100%;max-height:300px}img[hidden]{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere}small,p{color:#b7c5d7}</style></head><body>
+<h1>Trading Analyzer</h1><p>Android · OCR eksperimen v0.4</p>
+<section><label>Dataset <input id="dataset" value="TEST-001"></label><p>Unggah screenshot MetaTrader untuk setiap timeframe. OCR berjalan di browser; pertama kali memerlukan internet untuk memuat mesin OCR dan model bahasa.</p></section>
+<div id="frames"></div><section><button id="export" disabled>Ekspor hasil JSON</button><pre id="result">Belum ada hasil.</pre></section>
+<small>Hasil OCR perlu diperiksa. Angka skala bukan harga terakhir. Tidak ada analisis otomatis, harga live, atau koneksi broker. Gambar tidak disimpan permanen.</small>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), frames=['H1','M15','M5'], results={}, urls={};let busy=false;
+function refresh(){ $('result').textContent=JSON.stringify({dataset:$('dataset').value,frames:results},null,2);$('export').disabled=!Object.keys(results).length||busy; }
+for(const tf of frames){
+const a=document.createElement('article');a.innerHTML='<h2>'+tf+'</h2><input type="file" accept="image/*" id="file'+tf+'"><img hidden id="img'+tf+'" alt="Preview"><button id="go'+tf+'">Baca OCR</button><pre id="out'+tf+'">Belum dibaca.</pre>';$('frames').append(a);
+$('file'+tf).onchange=()=>{if(urls[tf])URL.revokeObjectURL(urls[tf]);const f=$('file'+tf).files[0],im=$('img'+tf);delete results[tf];im.hidden=true;if(f){urls[tf]=URL.createObjectURL(f);im.src=urls[tf];im.hidden=false;}$('out'+tf).textContent='Siap.';refresh();};
+$('go'+tf).onclick=async()=>{if(busy)return;const f=$('file'+tf).files[0];if(!f)return;busy=true;frames.forEach(t=>{$('go'+t).disabled=true;$('file'+t).disabled=true;});refresh();const out=$('out'+tf);out.textContent='Memuat OCR...';let worker;try{
+if(!window.Tesseract)throw Error('Mesin OCR gagal dimuat. Periksa internet.');
+worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')out.textContent='Membaca '+Math.round(m.progress*100)+'%';}});
+const {data}=await worker.recognize(f);const raw=data.text;const match=raw.match(/([A-Za-z0-9._]+)\s*,\s*(M1|M5|M15|M30|H1|H4|D1|W1|MN1)\b/i);
+results[tf]={expectedTimeframe:tf,filename:f.name,symbol:match?match[1]:null,timeframe:match?match[2].toUpperCase():null,numberCandidates:[...new Set(raw.match(/\b\d{2,6}[.,]\d{2,5}\b/g)||[])],rawText:raw,status:'verify_manually'};out.textContent=JSON.stringify(results[tf],null,2);
+}catch(e){out.textContent='Gagal: '+e.message;}finally{if(worker)await worker.terminate();busy=false;frames.forEach(t=>{$('go'+t).disabled=false;$('file'+t).disabled=false;});refresh();}};
+}
+$('dataset').oninput=refresh;
+$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([$('result').textContent],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='chart-ocr.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+</script></body></html>
