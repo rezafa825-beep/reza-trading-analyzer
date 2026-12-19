@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "broker": "Exness",
+  "platform": "MT5",
+  "accountType": "Standard",
+  "environment": "demo",
+  "instrument": "XAUUSD",
+  "brokerSymbol": null,
+  "timeframes": [
+    "H1",
+    "M15",
+    "M5"
+  ],
+  "accountCurrency": null,
+  "serverTimezone": null,
+  "contractSize": null,
+  "volumeMin": null,
+  "volumeStep": null,
+  "spread": null,
+  "commission": null,
+  "swap": null,
+  "notes": "Unverified symbol and trading specifications must be obtained from the user's demo account. No live trading connection."
+}
