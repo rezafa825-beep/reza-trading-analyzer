@@ -5,7 +5,7 @@
   "accountType": "Standard",
   "environment": "demo",
   "instrument": "XAUUSD",
-  "brokerSymbol": null,
+  "brokerSymbol": "XAUUSDm",
   "timeframes": [
     "H1",
     "M15",
@@ -13,11 +13,24 @@
   ],
   "accountCurrency": null,
   "serverTimezone": null,
-  "contractSize": null,
-  "volumeMin": null,
-  "volumeStep": null,
-  "spread": null,
+  "contractSize": 100,
+  "volumeMin": 0.01,
+  "volumeStep": 0.01,
+  "spread": "floating",
   "commission": null,
-  "swap": null,
-  "notes": "Unverified symbol and trading specifications must be obtained from the user's demo account. No live trading connection."
+  "swap": {
+    "type": "points",
+    "long": -468.3,
+    "short": 0
+  },
+  "notes": "User-provided MT5 specification screenshot. Values may change; account currency, server timezone, tick size, commission and leverage unverified. No live trading connection.",
+  "volumeMax": 200,
+  "digits": 3,
+  "stopsLevel": 0,
+  "marginCurrency": "XAU",
+  "profitCurrency": "USD",
+  "calculationMode": "Forex",
+  "tradeMode": "full",
+  "chartMode": "Bid",
+  "execution": "Market Execution"
 }
